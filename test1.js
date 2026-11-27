@@ -1,10 +1,7 @@
-const allQuestions =
-    JSON.parse(localStorage.getItem("mcqQuestions")) || [];
+const MCQ_STORAGE_KEY = "mcqQuestions";
+const MCQ_PREP_JS = "preparation1.js";
 
-const testQuestions = [...allQuestions]
-    .sort(() => Math.random() - 0.5)
-    .slice(0, 15);
-
+let testQuestions = [];
 let currentQuestion = 0;
 let score = 0;
 let answered = false;
@@ -32,6 +29,54 @@ const progressText =
 
 const progressFill =
     document.querySelector(".progress-fill");
+
+async function fetchPrepQuestions() {
+    const res = await fetch(MCQ_PREP_JS);
+    if (!res.ok) return [];
+
+    const code = await res.text();
+    const match = code.match(/(?:const|let|var)\s+questions\s*=\s*(\[[\s\S]*?\n\]);/);
+    if (!match || !match[1]) return [];
+
+    return Function(`"use strict"; return (${match[1]});`)();
+}
+
+async function initMcqTest() {
+    questionText.textContent = "Loading questions...";
+    nextButton.style.display = "none";
+
+    let allQuestions = [];
+    try {
+        allQuestions = JSON.parse(localStorage.getItem(MCQ_STORAGE_KEY) || "[]");
+    } catch (_) {
+        allQuestions = [];
+    }
+
+    if (!Array.isArray(allQuestions) || allQuestions.length === 0) {
+        try {
+            allQuestions = await fetchPrepQuestions();
+            if (Array.isArray(allQuestions) && allQuestions.length > 0) {
+                localStorage.setItem(MCQ_STORAGE_KEY, JSON.stringify(allQuestions));
+            }
+        } catch (err) {
+            console.warn("Prep questions load error:", err);
+        }
+    }
+
+    testQuestions = (Array.isArray(allQuestions) ? [...allQuestions] : [])
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 15);
+
+    if (testQuestions.length === 0) {
+        questionNumber.textContent = "NO QUESTIONS";
+        questionText.textContent = "No questions found! Please visit the preparation page first.";
+        optionsContainer.innerHTML = "";
+        nextButton.style.display = "none";
+        return;
+    }
+
+    loadQuestion();
+}
 
 
 function loadQuestion() {
@@ -203,4 +248,4 @@ function showResult() {
 }
 
 
-loadQuestion();
+initMcqTest();

@@ -1,10 +1,7 @@
-const allQuestions =
- JSON.parse(localStorage.getItem("mcqQuestionsChapter9")) || [];
+const CH9_STORAGE_KEY = "mcqQuestionsChapter9";
+const CH9_PREP_JS = "preparation9.js";
 
-const testQuestions = [...allQuestions]
-    .sort(() => Math.random() - 0.5)
-    .slice(0, 15);
-
+let testQuestions = [];
 let currentQuestion = 0;
 let score = 0;
 let answered = false;
@@ -24,6 +21,64 @@ const progressText =
 const progressFill =
     document.querySelector(".progress-fill");
 
+async function fetchChapter9PrepQuestions() {
+    const res = await fetch(CH9_PREP_JS);
+    if (!res.ok) return [];
+
+    const code = await res.text();
+    const match = code.match(/(?:const|let|var)\s+questions\s*=\s*(\[[\s\S]*?\n\]);/);
+    if (!match || !match[1]) return [];
+
+    return Function(`"use strict"; return (${match[1]});`)();
+}
+
+async function initChapter9Test() {
+    questionText.textContent = "Loading questions...";
+    nextButton.style.display = "none";
+
+    let allQuestions = [];
+    try {
+        allQuestions = JSON.parse(localStorage.getItem(CH9_STORAGE_KEY) || "[]");
+    } catch (_) {
+        allQuestions = [];
+    }
+
+    if (!Array.isArray(allQuestions) || allQuestions.length === 0) {
+        try {
+            allQuestions = await fetchChapter9PrepQuestions();
+            if (Array.isArray(allQuestions) && allQuestions.length > 0) {
+                localStorage.setItem(CH9_STORAGE_KEY, JSON.stringify(allQuestions));
+            }
+        } catch (err) {
+            console.warn("Chapter 9 prep questions load error:", err);
+        }
+    }
+
+    testQuestions = (Array.isArray(allQuestions) ? [...allQuestions] : [])
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 15);
+
+    if (testQuestions.length > 0) {
+        loadQuestion();
+    } else {
+        questionNumber.textContent =
+            "NO QUESTIONS";
+
+        questionText.textContent =
+            "No revised MCQs found.";
+
+        optionsContainer.innerHTML = "";
+        nextButton.style.display = "none";
+
+        feedback.style.display = "block";
+
+        feedback.innerHTML = `
+            <p>
+                Please complete the Chapter 09 preparation first.
+            </p>
+        `;
+    }
+}
 
 function loadQuestion() {
 
@@ -201,24 +256,4 @@ function showResult() {
 }
 
 
-if (testQuestions.length > 0) {
-
-    loadQuestion();
-
-} else {
-
-    questionNumber.textContent =
-        "NO QUESTIONS";
-
-    questionText.textContent =
-        "No revised MCQs found.";
-
-    feedback.style.display = "block";
-
-    feedback.innerHTML = `
-        <p>
-            Please complete the Chapter 09 preparation first.
-        </p>
-    `;
-
-}
+initChapter9Test();

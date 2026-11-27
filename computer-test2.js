@@ -1,17 +1,7 @@
-const questions = JSON.parse(
-    localStorage.getItem("mcqQuestionsComputer2")
-) || [];
-
-
-// Select 15 random questions from the preparation questions
-
-const testQuestions = [...questions]
-    .sort(() => Math.random() - 0.5)
-    .slice(0, 15);
-
+const COMP2_STORAGE_KEY = "mcqQuestionsComputer2";
+const COMP2_PREP_JS = "computer-preparation2.js";
 
 // Test page controls
-
 const questionNumber = document.querySelector(".question-number");
 const questionText = document.querySelector(".mcq-card h2");
 const optionsContainer = document.querySelector(".options");
@@ -32,17 +22,63 @@ const progressText = document.querySelector(
 
 const progressFill = document.querySelector(".progress-fill");
 
-
+let testQuestions = [];
+let userAnswers = [];
 let currentQuestion = 0;
 let score = 0;
-
 let answered = false;
 
-const userAnswers = new Array(testQuestions.length).fill(null);
+async function fetchComp2PrepQuestions() {
+    const res = await fetch(COMP2_PREP_JS);
+    if (!res.ok) return [];
 
+    const code = await res.text();
+    const match = code.match(/(?:const|let|var)\s+questions\s*=\s*(\[[\s\S]*?\n\]);/);
+    if (!match || !match[1]) return [];
+
+    return Function(`"use strict"; return (${match[1]});`)();
+}
+
+async function initComputerTest2() {
+    questionText.textContent = "Loading questions...";
+
+    let questions = [];
+    try {
+        questions = JSON.parse(localStorage.getItem(COMP2_STORAGE_KEY) || "[]");
+    } catch (_) {
+        questions = [];
+    }
+
+    if (!Array.isArray(questions) || questions.length === 0) {
+        try {
+            questions = await fetchComp2PrepQuestions();
+            if (Array.isArray(questions) && questions.length > 0) {
+                localStorage.setItem(COMP2_STORAGE_KEY, JSON.stringify(questions));
+            }
+        } catch (err) {
+            console.warn("Computer Chapter 2 prep questions load error:", err);
+        }
+    }
+
+    // Select 15 random questions from the preparation questions
+    testQuestions = (Array.isArray(questions) ? [...questions] : [])
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 15);
+
+    userAnswers.length = 0;
+    userAnswers.push(...new Array(testQuestions.length).fill(null));
+
+    if (testQuestions.length === 0) {
+        questionText.textContent = "No questions found! Please visit the Computer Chapter 2 preparation page first.";
+        optionsContainer.innerHTML = "";
+        nextButton.style.display = "none";
+        return;
+    }
+
+    loadQuestion();
+}
 
 // Load question
-
 function loadQuestion() {
 
     const question = testQuestions[currentQuestion];
@@ -114,7 +150,6 @@ function loadQuestion() {
 
 
 // Check answer
-
 function checkAnswer(selectedIndex) {
 
     const question = testQuestions[currentQuestion];
@@ -172,7 +207,6 @@ function checkAnswer(selectedIndex) {
 
 
 // Show previously answered question
-
 function showPreviousAnswer() {
 
     const question = testQuestions[currentQuestion];
@@ -222,7 +256,6 @@ function showPreviousAnswer() {
 
 
 // Progress
-
 function updateProgress() {
 
     const completed =
@@ -248,7 +281,6 @@ function updateProgress() {
 
 
 // Next button
-
 nextButton.addEventListener("click", () => {
 
     if (!answered) {
@@ -275,7 +307,6 @@ nextButton.addEventListener("click", () => {
 
 
 // Final result
-
 function showResult() {
 
     const percentage =
@@ -322,5 +353,4 @@ function showResult() {
 
 
 // Start test
-
-loadQuestion();
+initComputerTest2();

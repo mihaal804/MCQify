@@ -1,11 +1,5 @@
-const questions = JSON.parse(
-    localStorage.getItem("mcqQuestionsMaths7")
-) || [];
-
-// Select 15 random questions from the Chapter 7 preparation questions
-const testQuestions = [...questions]
-    .sort(() => Math.random() - 0.5)
-    .slice(0, 15);
+const TEST7_STORAGE_KEY = "mcqQuestionsMaths7";
+const TEST7_PREP_JS = "maths-preparation7.js";
 
 // Test page controls
 const questionNumber = document.querySelector(".question-number");
@@ -28,20 +22,64 @@ const progressText = document.querySelector(
 
 const progressFill = document.querySelector(".progress-fill");
 
+let testQuestions = [];
+let userAnswers = [];
 let currentQuestion = 0;
 let score = 0;
 let answered = false;
 
-const userAnswers = new Array(testQuestions.length).fill(null);
+async function fetchPrep7Questions() {
+    const res = await fetch(TEST7_PREP_JS);
+    if (!res.ok) return [];
 
-// Load question
-function loadQuestion() {
+    const code = await res.text();
+    const match = code.match(/(?:const|let|var)\s+questions\s*=\s*(\[[\s\S]*?\n\]);/);
+    if (!match || !match[1]) return [];
+
+    return Function(`"use strict"; return (${match[1]});`)();
+}
+
+async function initMathsTest7() {
+    questionText.textContent = "Loading questions...";
+
+    let prepList = [];
+    try {
+        prepList = JSON.parse(localStorage.getItem(TEST7_STORAGE_KEY) || "[]");
+    } catch (_) {
+        prepList = [];
+    }
+
+    if (!Array.isArray(prepList) || prepList.length === 0) {
+        try {
+            prepList = await fetchPrep7Questions();
+            if (Array.isArray(prepList) && prepList.length > 0) {
+                localStorage.setItem(TEST7_STORAGE_KEY, JSON.stringify(prepList));
+            }
+        } catch (err) {
+            console.warn("Prep questions load error:", err);
+        }
+    }
+
+    // Select 15 random questions from the Chapter 7 preparation questions
+    testQuestions = (Array.isArray(prepList) ? [...prepList] : [])
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 15);
+
+    userAnswers.length = 0;
+    userAnswers.push(...new Array(testQuestions.length).fill(null));
+
     if (testQuestions.length === 0) {
         questionText.textContent = "No questions found! Please visit the Chapter 7 preparation page first.";
         optionsContainer.innerHTML = "";
+        nextButton.style.display = "none";
         return;
     }
 
+    loadQuestion();
+}
+
+// Load question
+function loadQuestion() {
     const question = testQuestions[currentQuestion];
     answered = userAnswers[currentQuestion] !== null;
 
@@ -215,4 +253,4 @@ function showResult() {
 }
 
 // Start test
-loadQuestion();
+initMathsTest7();
